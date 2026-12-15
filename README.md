@@ -16,24 +16,28 @@ Automated Infrastructure-as-Code and configuration management pipeline that prov
 ## Architecture
 
 ```mermaid
-flowchart LR
-    WS["Workstation / CI"] -->|"1. terraform apply"| TF["Terraform (bpg/proxmox)<br/>5 VMs from Cloud-Init Template 9000"]
-    TF -->|"2. Auto-generates inventory.ini"| ANS["Ansible Roles<br/>common · docker · nginx_docker · loadbalancer · monitoring"]
+flowchart TD
+    subgraph IAC["1. Provisioning & Configuration Pipeline (IaC)"]
+        direction LR
+        WS["Workstation / CI"] -->|"terraform apply"| TF["Terraform (bpg/proxmox)<br/>5 VMs from Cloud-Init Template 9000"]
+        TF -->|"Auto-generates inventory.ini"| ANS["Ansible Roles<br/>common · docker · nginx_docker · loadbalancer · monitoring"]
+    end
 
-    ANS --> LB_CONF["Configure Nginx LB<br/>192.168.100.210:80"]
-    ANS --> W_CONF["Configure 3 Docker Workers<br/>192.168.100.211–213:8080"]
-    ANS --> MON_CONF["Configure Monitoring Stack<br/>192.168.100.214:3000 / :9090"]
+    ANS ==>|"Converges 5 VMs (UFW + DOCKER-USER)"| CLUSTER
 
-    Client(["HTTP Client"]) -->|"GET / & /lb-health"| LB["Nginx Load Balancer<br/>(Round-Robin + Failover)<br/>lb-nginx · .210"]
+    subgraph CLUSTER["2. Live Proxmox HA Cluster (192.168.100.0/24)"]
+        direction TB
+        Client(["HTTP Client"]) -->|"GET / & /lb-health (:80)"| LB["Nginx Load Balancer (lb-nginx · .210)<br/>Round-Robin + Auto Failover"]
 
-    LB -->|"proxy_pass :8080"| W1["worker-1 (.211)<br/>Docker nginx:1.31.11-alpine"]
-    LB -->|"proxy_pass :8080"| W2["worker-2 (.212)<br/>Docker nginx:1.31.11-alpine"]
-    LB -->|"proxy_pass :8080"| W3["worker-3 (.213)<br/>Docker nginx:1.31.11-alpine"]
+        LB -->|"proxy_pass :8080"| W1["worker-1 (.211)<br/>Docker nginx:1.31.11-alpine"]
+        LB -->|"proxy_pass :8080"| W2["worker-2 (.212)<br/>Docker nginx:1.31.11-alpine"]
+        LB -->|"proxy_pass :8080"| W3["worker-3 (.213)<br/>Docker nginx:1.31.11-alpine"]
 
-    MON["monitor (.214)<br/>Prometheus :9090 · Blackbox (internal) · Grafana :3000<br/>Self-scrapes :9100"] -->|"Scrape :9100 + HTTP 2xx (:80/lb-health)"| LB
-    MON -->|"Scrape :9100 + HTTP 2xx (:8080/health)"| W1
-    MON -->|"Scrape :9100 + HTTP 2xx (:8080/health)"| W2
-    MON -->|"Scrape :9100 + HTTP 2xx (:8080/health)"| W3
+        MON["monitor (.214)<br/>Prometheus :9090 · Blackbox (internal) · Grafana :3000<br/>Self-scrapes :9100"] -.->|"Scrape :9100 + HTTP 2xx (:80/lb-health)"| LB
+        MON -.->|"Scrape :9100 + HTTP 2xx (:8080/health)"| W1
+        MON -.->|"Scrape :9100 + HTTP 2xx (:8080/health)"| W2
+        MON -.->|"Scrape :9100 + HTTP 2xx (:8080/health)"| W3
+    end
 ```
 
 ### Cluster Topology
@@ -130,6 +134,8 @@ Open **`http://192.168.100.214:3000`** in a browser to view the auto-provisioned
 
 The `monitoring` Ansible role deploys a pinned Docker Compose stack (`prom/prometheus:v3.17.0`, `prom/blackbox-exporter:v0.30.0`, `grafana/grafana:13.4.0`; worker containers pinned to `nginx:1.31.11-alpine`; Galaxy collections `community.docker ==3.7.0` and `community.general ==8.3.0`) on `104 monitor` (`192.168.100.214`) with zero manual UI setup:
 
+![Proxmox HA Web Cluster Overview - Grafana Dashboard](docs/grafana-dashboard.png)
+
 - **Auto-Provisioned Datasource & Home Dashboard:** Grafana starts with anonymous read-only Viewer mode (`GF_AUTH_ANONYMOUS_ENABLED=true`) and loads **`Proxmox HA Web Cluster Overview`** (`uid: ha-cluster-overview`) directly at `http://192.168.100.214:3000`.
 - **5-Second Scrape & Retention Policy:** Prometheus scrapes `prometheus-node-exporter` (`:9100`) on all 5 VMs and probes HTTP `2xx` health via internal **Blackbox Exporter** (`blackbox:9115`, not exposed on the host) against `http://192.168.100.210/lb-health` and `http://192.168.100.211..213:8080/health` every `5s`, with `--storage.tsdb.retention.time=15d` and `--storage.tsdb.retention.size=2GB` caps and `--web.enable-lifecycle` disabled.
 - **Dashboard Panels:**
@@ -189,6 +195,8 @@ This repository rebuilds an earlier Semester 4 Server Administration project fro
 │       ├── nginx_docker/       # Custom worker page + pinned nginx:alpine container
 │       ├── loadbalancer/       # Nginx upstream round-robin + /lb-health
 │       └── monitoring/         # Pinned Prometheus, Blackbox Exporter & provisioned Grafana
+├── docs/
+│   └── grafana-dashboard.png   # Live Grafana dashboard screenshot
 ├── scripts/
 │   └── verify.sh               # Portable Bash verification (LB, rotation & monitoring)
 ├── terraform/
