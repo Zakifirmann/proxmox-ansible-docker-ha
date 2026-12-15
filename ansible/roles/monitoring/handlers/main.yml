@@ -1,0 +1,24 @@
+---
+- name: Restart prometheus
+  community.docker.docker_compose_v2:
+    project_src: "{{ monitoring_dir }}"
+    services:
+      - prometheus
+    state: restarted
+  when: (monitoring_containers_info.results | selectattr('item', 'equalto', 'prometheus') | first).exists
+
+- name: Restart blackbox
+  community.docker.docker_compose_v2:
+    project_src: "{{ monitoring_dir }}"
+    services:
+      - blackbox
+    state: restarted
+  when: (monitoring_containers_info.results | selectattr('item', 'equalto', 'blackbox') | first).exists
+
+- name: Restart grafana
+  community.docker.docker_compose_v2:
+    project_src: "{{ monitoring_dir }}"
+    services:
+      - grafana
+    state: restarted
+  when: (monitoring_containers_info.results | selectattr('item', 'equalto', 'grafana') | first).exists

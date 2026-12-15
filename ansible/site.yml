@@ -1,0 +1,26 @@
+---
+- name: Apply baseline hardening and common packages to all nodes
+  hosts: all
+  become: true
+  roles:
+    - common
+
+- name: Configure Docker and containerized web app on worker nodes
+  hosts: webservers
+  become: true
+  roles:
+    - docker
+    - nginx_docker
+
+- name: Configure Nginx load balancer
+  hosts: loadbalancer
+  become: true
+  roles:
+    - loadbalancer
+
+- name: Configure Prometheus, Blackbox Exporter, and Grafana monitoring stack
+  hosts: monitoring
+  become: true
+  roles:
+    - docker
+    - monitoring

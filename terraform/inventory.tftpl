@@ -1,0 +1,17 @@
+[loadbalancer]
+%{ for name in sort(keys(loadbalancers)) ~}
+${name} ansible_host=${loadbalancers[name].ip} ansible_user=${ansible_user}
+%{ endfor ~}
+
+[webservers]
+%{ for name in sort(keys(webservers)) ~}
+${name} ansible_host=${webservers[name].ip} ansible_user=${ansible_user}
+%{ endfor ~}
+
+[monitoring]
+%{ for name in sort(keys(monitoring)) ~}
+${name} ansible_host=${monitoring[name].ip} ansible_user=${ansible_user}
+%{ endfor ~}
+
+[all:vars]
+ansible_user=${ansible_user}

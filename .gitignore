@@ -1,0 +1,43 @@
+# Terraform
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/*.tfplan
+terraform/terraform.tfvars
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.auto.tfvars
+crash.log
+override.tf
+
+# Ansible
+ansible/inventory.ini
+*.retry
+vault_pass*
+*.vault
+
+# Secrets & Keys
+.env
+*.pem
+*.key
+*.crt
+id_ed25519*
+id_rsa*
+*.secret
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/

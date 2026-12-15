@@ -1,0 +1,52 @@
+---
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: "node_exporter"
+    static_configs:
+{% for host in groups['all'] %}
+      - targets:
+          - "{{ hostvars[host]['ansible_host'] }}:{{ node_exporter_port }}"
+        labels:
+          instance: "{{ host }}"
+{% endfor %}
+
+  - job_name: "blackbox_lb"
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+{% for host in groups['loadbalancer'] %}
+      - targets:
+          - "http://{{ hostvars[host]['ansible_host'] }}/lb-health"
+        labels:
+          target_name: "{{ host }}-http"
+{% endfor %}
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [target_name]
+        target_label: instance
+      - target_label: __address__
+        replacement: "blackbox:{{ blackbox_port }}"
+
+  - job_name: "blackbox_workers"
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+{% for host in groups['webservers'] %}
+      - targets:
+          - "http://{{ hostvars[host]['ansible_host'] }}:{{ webapp_port }}/health"
+        labels:
+          target_name: "{{ host }}"
+{% endfor %}
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [target_name]
+        target_label: instance
+      - target_label: __address__
+        replacement: "blackbox:{{ blackbox_port }}"

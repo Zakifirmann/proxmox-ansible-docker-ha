@@ -1,0 +1,43 @@
+---
+- name: Allow HTTP backend port from LAN CIDR in UFW
+  community.general.ufw:
+    rule: allow
+    port: "{{ webapp_port | string }}"
+    proto: tcp
+    from_ip: "{{ lan_cidr }}"
+
+- name: Create web application directory
+  ansible.builtin.file:
+    path: "{{ webapp_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Render custom worker status page
+  ansible.builtin.template:
+    src: index.html.j2
+    dest: "{{ webapp_dir }}/index.html"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Write worker health check file
+  ansible.builtin.copy:
+    content: "OK\n"
+    dest: "{{ webapp_dir }}/health"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Run Nginx web container via Docker
+  community.docker.docker_container:
+    name: nginx-web
+    image: "{{ docker_image }}"
+    image_name_mismatch: recreate
+    state: started
+    restart_policy: always
+    ports:
+      - "{{ ansible_facts['default_ipv4']['address'] }}:{{ webapp_port }}:80"
+    volumes:
+      - "{{ webapp_dir }}:/usr/share/nginx/html:ro"

@@ -1,0 +1,9 @@
+proxmox_endpoint  = "https://PROXMOX_HOST_IP:8006/"
+proxmox_api_token = "terraform@pve!tf-token=REPLACE_WITH_PROXMOX_API_TOKEN"
+proxmox_insecure  = true
+proxmox_node      = "pve"
+template_vm_id    = 9000
+datastore_id      = "local"
+network_bridge    = "vmbr0"
+ci_user           = "ubuntu"
+ssh_public_key    = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI_REPLACE_WITH_YOUR_SSH_PUBLIC_KEY user@workstation"

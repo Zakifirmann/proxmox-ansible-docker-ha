@@ -1,0 +1,20 @@
+---
+webapp_port: 8080
+lb_port: 80
+docker_image: "nginx:1.31.11-alpine"
+webapp_dir: "/opt/webapp"
+lan_cidr: "192.168.100.0/24"
+docker_user: "{{ ansible_user | default('ubuntu') }}"
+
+# Observability stack settings
+node_exporter_port: 9100
+prometheus_port: 9090
+grafana_port: 3000
+blackbox_port: 9115
+prometheus_image: "prom/prometheus:v3.17.0"
+blackbox_image: "prom/blackbox-exporter:v0.30.0"
+grafana_image: "grafana/grafana:13.4.0"
+monitoring_dir: "/opt/monitoring"
+# Lab default credentials; override with GRAFANA_ADMIN_PASSWORD in production
+grafana_admin_user: "admin"
+grafana_admin_password: "{{ lookup('ansible.builtin.env', 'GRAFANA_ADMIN_PASSWORD') | default('admin', true) }}"

@@ -1,0 +1,98 @@
+---
+- name: Allow Grafana and Prometheus ports from LAN CIDR in UFW
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+    from_ip: "{{ lan_cidr }}"
+  loop:
+    - "{{ grafana_port | string }}"
+    - "{{ prometheus_port | string }}"
+
+- name: Allow Docker bridge networks to scrape local node_exporter in UFW
+  community.general.ufw:
+    rule: allow
+    port: "{{ node_exporter_port | string }}"
+    proto: tcp
+    from_ip: "172.16.0.0/12"
+
+- name: Create monitoring stack directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ monitoring_dir }}"
+    - "{{ monitoring_dir }}/prometheus"
+    - "{{ monitoring_dir }}/blackbox"
+    - "{{ monitoring_dir }}/grafana/provisioning/datasources"
+    - "{{ monitoring_dir }}/grafana/provisioning/dashboards"
+
+- name: Check existing monitoring containers before rendering configs
+  community.docker.docker_container_info:
+    name: "{{ item }}"
+  loop:
+    - prometheus
+    - blackbox
+    - grafana
+  register: monitoring_containers_info
+
+- name: Render Prometheus configuration
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: "{{ monitoring_dir }}/prometheus/prometheus.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart prometheus
+
+- name: Render Blackbox Exporter configuration
+  ansible.builtin.template:
+    src: blackbox.yml.j2
+    dest: "{{ monitoring_dir }}/blackbox/blackbox.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart blackbox
+
+- name: Render Grafana Prometheus datasource provisioning
+  ansible.builtin.template:
+    src: grafana-datasource.yml.j2
+    dest: "{{ monitoring_dir }}/grafana/provisioning/datasources/prometheus.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart grafana
+
+- name: Render Grafana dashboard provider provisioning
+  ansible.builtin.template:
+    src: grafana-dashboards.yml.j2
+    dest: "{{ monitoring_dir }}/grafana/provisioning/dashboards/dashboards.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart grafana
+
+- name: Deploy Grafana HA Cluster Overview dashboard JSON
+  ansible.builtin.copy:
+    src: ha-cluster-overview.json
+    dest: "{{ monitoring_dir }}/grafana/provisioning/dashboards/ha-cluster-overview.json"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart grafana
+
+- name: Render monitoring Docker Compose definition
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ monitoring_dir }}/docker-compose.yml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Ensure monitoring Docker Compose stack is running
+  community.docker.docker_compose_v2:
+    project_src: "{{ monitoring_dir }}"
+    state: present

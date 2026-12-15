@@ -1,0 +1,13 @@
+[loadbalancer]
+lb-nginx ansible_host=192.168.100.210 ansible_user=ubuntu
+
+[webservers]
+worker-1 ansible_host=192.168.100.211 ansible_user=ubuntu
+worker-2 ansible_host=192.168.100.212 ansible_user=ubuntu
+worker-3 ansible_host=192.168.100.213 ansible_user=ubuntu
+
+[monitoring]
+monitor ansible_host=192.168.100.214 ansible_user=ubuntu
+
+[all:vars]
+ansible_user=ubuntu
